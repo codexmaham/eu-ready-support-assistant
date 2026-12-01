@@ -1,0 +1,21 @@
+{
+  "name": "eu-ready-support-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "In-progress portfolio practice: EU-ready Support Assistant. Not a production deployment.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @eu-ready/web --filter @eu-ready/api dev",
+    "dev:web": "pnpm --filter @eu-ready/web dev",
+    "dev:api": "pnpm --filter @eu-ready/api dev",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm --filter @eu-ready/api test",
+    "db:generate": "pnpm --filter @eu-ready/api prisma:generate",
+    "db:migrate": "pnpm --filter @eu-ready/api prisma:migrate"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@10.33.4"
+}

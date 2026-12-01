@@ -1,0 +1,12 @@
+packages:
+  - "apps/*"
+
+# pnpm 10 does not build native dependencies until they are listed here.
+onlyBuiltDependencies:
+  - prisma
+  - "@prisma/engines"
+  - "@prisma/client"
+  - esbuild
+  - sharp
+  - unrs-resolver
+  - "@parcel/watcher"

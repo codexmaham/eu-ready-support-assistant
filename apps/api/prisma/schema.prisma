@@ -1,0 +1,87 @@
+// Slice 1 schema. No rows are seeded. Nothing here calls a model or writes an embedding.
+//
+// PostgreSQL + pgvector. The vector extension is created in the init migration
+// before `chunks.embedding` exists. Prisma ORM 6 cannot read or write an
+// Unsupported column; later retrieval code will use SQL for that column.
+//
+// An HNSW index is intentionally absent. Prisma cannot model it, so adding it
+// only in SQL would show up as migration drift. Add the index in the same
+// migration that starts storing vectors.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STAFF
+  ADMIN
+
+  @@map("user_role")
+}
+
+enum UserStatus {
+  ACTIVE
+  ERASED
+
+  @@map("user_status")
+}
+
+/// Staff account. Slice 1 has no sign-in. The row is the place a later
+/// JWT/OAuth identity and an erasure timestamp can attach.
+model User {
+  id          String     @id @default(uuid()) @db.Uuid
+  email       String     @unique
+  displayName String     @map("display_name")
+  role        UserRole   @default(STAFF)
+  status      UserStatus @default(ACTIVE)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  erasedAt    DateTime?  @map("erased_at") @db.Timestamptz(6)
+
+  @@index([status])
+  @@map("users")
+}
+
+/// A synthetic demo source. Not a customer record.
+/// `deletedAt` is the tombstone a later erasure flow can set. Hard-deleting
+/// the row cascades to chunks, which is how embedding lineage stays tied to
+/// `document_id`.
+model Document {
+  id        String    @id @default(uuid()) @db.Uuid
+  title     String
+  sourceUri String    @map("source_uri")
+  checksum  String
+  byteSize  Int       @map("byte_size")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  chunks    Chunk[]
+
+  @@unique([sourceUri, checksum])
+  @@index([deletedAt])
+  @@map("documents")
+}
+
+/// One span of a document. `documentId` is the GDPR lineage key.
+/// `embedding` is `vector(1536)`, nullable, and unused in slice 1.
+model Chunk {
+  id          String                     @id @default(uuid()) @db.Uuid
+  documentId  String                     @map("document_id") @db.Uuid
+  document    Document                   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex  Int                        @map("chunk_index")
+  startOffset Int                        @map("start_offset")
+  endOffset   Int                        @map("end_offset")
+  content     String
+  tokenCount  Int?                       @map("token_count")
+  embedding   Unsupported("vector(1536)")?
+  createdAt   DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
+  @@map("chunks")
+}

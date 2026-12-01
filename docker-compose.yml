@@ -1,0 +1,38 @@
+# Data stores for local development.
+# The API and web app run on the host (see README). Redis is reserved for a
+# later rate-limit slice and nothing in slice 1 connects to it.
+
+name: eu-ready-support-assistant
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: esa
+      POSTGRES_PASSWORD: esa_local_dev
+      POSTGRES_DB: esa
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - esa_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U esa -d esa"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:63799:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  esa_postgres:
