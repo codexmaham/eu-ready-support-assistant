@@ -56,10 +56,16 @@ export function ChatPanel() {
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setTurns((current) => [
-          ...current,
-          { id: crypto.randomUUID(), role: "error", text: messageText(payload) },
-        ]);
+        const retry = response.headers.get("retry-after");
+        const text =
+          response.status === 401
+            ? "Your session ended. Sign in again."
+            : response.status === 403
+              ? "You do not have access to that action."
+              : response.status === 429
+                ? `Too many questions. Try again in ${retry ?? "a few"} seconds.`
+                : messageText(payload);
+        setTurns((current) => [...current, { id: crypto.randomUUID(), role: "error", text }]);
         return;
       }
       setTurns((current) => [

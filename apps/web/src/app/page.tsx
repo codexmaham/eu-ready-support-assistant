@@ -20,7 +20,7 @@ export default async function HomePage() {
     <div className="space-y-8">
       <header className="max-w-2xl space-y-3">
         <p className="text-sm font-medium tracking-wide text-progress uppercase">
-          Slice 2 · In progress
+          Slice 3 · In progress
         </p>
         <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-5xl">
           EU-ready Support Assistant
@@ -40,10 +40,10 @@ export default async function HomePage() {
           </CardHeader>
           <CardContent>
             <ul className="list-disc space-y-2 pl-5">
-              <li>Ingest of markdown, chunked and embedded as a Redis job.</li>
+              <li>Email and password sign-in, with admin and member roles.</li>
+              <li>Ingest of markdown for an admin, searched only inside that workspace.</li>
               <li>Ask, with citations, or an explicit &quot;I don&apos;t know&quot; when nothing is close enough.</li>
-              <li>A local embedding model by default. No paid API key is required.</li>
-              <li>Health, readiness, and the status card on this page.</li>
+              <li>Redis rate limits on sign-in, ask, and ingest.</li>
             </ul>
           </CardContent>
         </Card>
@@ -54,7 +54,6 @@ export default async function HomePage() {
           </CardHeader>
           <CardContent>
             <ul className="list-disc space-y-2 pl-5">
-              <li>It does not sign anyone in, and it does not rate-limit.</li>
               <li>It does not redact personal data before a model call.</li>
               <li>It does not erase a person, including embeddings.</li>
               <li>It does not record traces or gate a build on an eval suite.</li>

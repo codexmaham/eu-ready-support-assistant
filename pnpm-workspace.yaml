@@ -13,3 +13,4 @@ onlyBuiltDependencies:
   - onnxruntime-node
   - msgpackr-extract
   - protobufjs
+  - argon2

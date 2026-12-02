@@ -32,7 +32,7 @@ export class AskService {
     @Inject(EMBEDDING_PROVIDER) private readonly embeddings: EmbeddingProvider,
   ) {}
 
-  async ask(question: string): Promise<AskResponse> {
+  async ask(question: string, workspaceId: string): Promise<AskResponse> {
     const topK = this.config.get<number>('ASK_TOP_K') ?? DEFAULT_TOP_K;
     const threshold =
       this.config.get<number>('ASK_SIMILARITY_THRESHOLD') ?? DEFAULT_SIMILARITY_THRESHOLD;
@@ -49,7 +49,7 @@ export class AskService {
       throw new BadGatewayException(message);
     }
 
-    const retrieved = await this.retrieval.search(vector, this.embeddings.name, topK);
+    const retrieved = await this.retrieval.search(vector, this.embeddings.name, topK, workspaceId);
     const bestScore = retrieved[0]?.score ?? null;
     const matched = retrieved.filter((chunk) => chunk.score >= threshold);
     logger.info(

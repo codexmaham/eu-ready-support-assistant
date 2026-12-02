@@ -16,7 +16,12 @@ type Row = {
 export class RetrievalService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async search(vector: number[], modelName: string, topK: number): Promise<RetrievedChunk[]> {
+  async search(
+    vector: number[],
+    modelName: string,
+    topK: number,
+    workspaceId: string,
+  ): Promise<RetrievedChunk[]> {
     const literal = toVectorLiteral(vector);
     const rows = await this.prisma.$queryRaw<Row[]>`
       SELECT
@@ -28,6 +33,7 @@ export class RetrievalService {
       FROM "chunks" c
       INNER JOIN "documents" d ON d.id = c.document_id
       WHERE d.deleted_at IS NULL
+        AND d.workspace_id = ${workspaceId}::uuid
         AND d.status = 'READY'::document_status
         AND c.embedding IS NOT NULL
         AND c.embedding_model = ${modelName}

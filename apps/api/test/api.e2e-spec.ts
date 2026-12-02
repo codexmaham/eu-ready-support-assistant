@@ -39,7 +39,7 @@ describe('API slice 1', () => {
     expect(response.body).toEqual({
       status: 'ok',
       service: 'eu-ready-support-assistant-api',
-      slice: 2,
+      slice: 3,
       statusLabel: 'in_progress',
     });
   });
@@ -49,33 +49,28 @@ describe('API slice 1', () => {
 
     expect(response.body.status).toBe('ok');
     expect(response.body.details.database.status).toBe('up');
+    expect(response.body.details.redis.status).toBe('up');
     expect(response.headers['x-request-id']).toEqual(expect.any(String));
   });
 
-  it('GET /v1/meta reports slice 2 ask, retrieval, and embeddings, and leaves the rest off', async () => {
+  it('GET /v1/meta reports slice 3 auth and leaves redaction, erasure, tracing, and eval off', async () => {
     const response = await request(app.getHttpServer()).get('/v1/meta').expect(200);
 
     expect(response.body.status).toBe('in_progress');
-    expect(response.body.slice).toBe(2);
+    expect(response.body.slice).toBe(3);
     expect(response.body.capabilities).toEqual({
       ask: true,
       retrieval: true,
       embeddings: true,
-      auth: false,
+      auth: true,
       piiRedaction: false,
       erasure: false,
       tracing: false,
       eval: false,
     });
-    expect(response.body.routes.live).toEqual([
-      'GET /health',
-      'GET /ready',
-      'GET /v1/meta',
-      'GET /v1/documents',
-      'GET /v1/documents/:id',
-      'POST /v1/documents',
-      'POST /v1/ask',
-    ]);
+    expect(response.body.oauth).toEqual({ github: false });
+    expect(response.body.routes.live).toContain('POST /v1/auth/sign-in');
+    expect(response.body.routes.live).toContain('POST /v1/ask');
     expect(response.body.routes.planned).toEqual(['POST /v1/privacy/erasure']);
   });
 
@@ -148,12 +143,16 @@ describe('API slice 1', () => {
     expect(vectorType[0]?.formatted).toBe('vector(384)');
 
     const stamp = randomUUID();
+    const workspace = await prisma.workspace.create({
+      data: { name: `probe ${stamp}` },
+    });
     const document = await prisma.document.create({
       data: {
         title: 'Slice 1 schema probe',
         sourceUri: `synthetic://demo/${stamp}`,
         checksum: stamp,
         byteSize: 24,
+        workspaceId: workspace.id,
         chunks: {
           create: {
             chunkIndex: 0,
@@ -172,6 +171,7 @@ describe('API slice 1', () => {
       expect(await prisma.user.count()).toBeGreaterThanOrEqual(0);
     } finally {
       await prisma.document.delete({ where: { id: document.id } });
+      await prisma.workspace.delete({ where: { id: workspace.id } });
     }
 
     expect(

@@ -7,7 +7,7 @@ const pretty =
 
 export const logger = pino({
   level,
-  base: { service: 'eu-ready-support-assistant-api', slice: 2 },
+  base: { service: 'eu-ready-support-assistant-api', slice: 3 },
   timestamp: pino.stdTimeFunctions.isoTime,
   formatters: {
     level(label) {

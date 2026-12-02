@@ -18,13 +18,16 @@ export class DocumentsService {
     @InjectQueue(INGEST_QUEUE) private readonly queue: Queue<IngestJob>,
   ) {}
 
-  async create(input: CreateDocumentDto): Promise<{ idempotent: boolean; document: DocumentView }> {
+  async create(
+    workspaceId: string,
+    input: CreateDocumentDto,
+  ): Promise<{ idempotent: boolean; document: DocumentView }> {
     const checksum = contentChecksum(input.body);
     const sourceUri = input.sourceUri?.trim() || `upload://sha256/${checksum}`;
     const byteSize = Buffer.byteLength(input.body, 'utf8');
 
     const existing = await this.prisma.document.findUnique({
-      where: { sourceUri_checksum: { sourceUri, checksum } },
+      where: { workspaceId_sourceUri_checksum: { workspaceId, sourceUri, checksum } },
       include: documentInclude,
     });
 
@@ -50,7 +53,7 @@ export class DocumentsService {
     }
 
     const sameSource = await this.prisma.document.findFirst({
-      where: { sourceUri, deletedAt: null },
+      where: { workspaceId, sourceUri, deletedAt: null },
     });
     if (sameSource) {
       await this.prisma.$transaction([
@@ -83,6 +86,7 @@ export class DocumentsService {
           checksum,
           byteSize,
           body: input.body,
+          workspaceId,
           status: DocumentStatus.QUEUED,
         },
         include: documentInclude,
@@ -95,7 +99,7 @@ export class DocumentsService {
         error.code === 'P2002'
       ) {
         const raced = await this.prisma.document.findUniqueOrThrow({
-          where: { sourceUri_checksum: { sourceUri, checksum } },
+          where: { workspaceId_sourceUri_checksum: { workspaceId, sourceUri, checksum } },
           include: documentInclude,
         });
         return { idempotent: true, document: toDocumentView(raced) };
@@ -104,24 +108,34 @@ export class DocumentsService {
     }
   }
 
-  async list(): Promise<DocumentView[]> {
+  async list(workspaceId: string): Promise<DocumentView[]> {
     const documents = await this.prisma.document.findMany({
-      where: { deletedAt: null },
+      where: { workspaceId, deletedAt: null },
       include: documentInclude,
       orderBy: { updatedAt: 'desc' },
     });
     return documents.map((document) => toDocumentView(document));
   }
 
-  async get(id: string): Promise<DocumentView> {
+  async get(workspaceId: string, id: string): Promise<DocumentView> {
     const document = await this.prisma.document.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, workspaceId, deletedAt: null },
       include: documentInclude,
     });
     if (!document) {
       throw new NotFoundException('Document not found');
     }
     return toDocumentView(document);
+  }
+
+  async remove(workspaceId: string, id: string): Promise<void> {
+    const result = await this.prisma.document.updateMany({
+      where: { id, workspaceId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    if (result.count === 0) {
+      throw new NotFoundException('Document not found');
+    }
   }
 
   private async enqueue(documentId: string, checksum: string): Promise<void> {

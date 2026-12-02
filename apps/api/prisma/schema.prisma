@@ -17,7 +17,7 @@ datasource db {
 }
 
 enum UserRole {
-  STAFF
+  MEMBER
   ADMIN
 
   @@map("user_role")
@@ -39,20 +39,80 @@ enum DocumentStatus {
   @@map("document_status")
 }
 
-/// Staff account. Slice 1 has no sign-in. The row is the place a later
-/// JWT/OAuth identity and an erasure timestamp can attach.
+/// One tenant. Documents and retrieval never cross this boundary.
+model Workspace {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  users     User[]
+  documents Document[]
+
+  @@map("workspaces")
+}
+
+/// A person who can sign in. `passwordHash` is null for an OAuth-only account.
+/// `erasedAt` is reserved for a later erasure slice.
 model User {
-  id          String     @id @default(uuid()) @db.Uuid
-  email       String     @unique
-  displayName String     @map("display_name")
-  role        UserRole   @default(STAFF)
-  status      UserStatus @default(ACTIVE)
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  erasedAt    DateTime?  @map("erased_at") @db.Timestamptz(6)
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String         @unique
+  displayName   String         @map("display_name")
+  passwordHash  String?        @map("password_hash")
+  role          UserRole       @default(MEMBER)
+  status        UserStatus     @default(ACTIVE)
+  workspaceId   String         @map("workspace_id") @db.Uuid
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  erasedAt      DateTime?      @map("erased_at") @db.Timestamptz(6)
+  identities    Identity[]
+  refreshTokens RefreshToken[]
 
   @@index([status])
+  @@index([workspaceId])
   @@map("users")
+}
+
+/// Password or GitHub identity linked to one user.
+model Identity {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       String
+  providerUserId String   @map("provider_user_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("identities")
+}
+
+/// Hashed rotating refresh token. Reuse of a revoked token revokes the family.
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId     String    @map("family_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+  replacedById String?   @map("replaced_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([familyId])
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+/// Short-lived OAuth state and PKCE verifier. Deleted when the callback finishes.
+model OAuthTransaction {
+  id           String   @id @default(uuid()) @db.Uuid
+  stateHash    String   @unique @map("state_hash")
+  codeVerifier String   @map("code_verifier")
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("oauth_transactions")
 }
 
 /// A synthetic demo source. Not a customer record.
@@ -72,11 +132,14 @@ model Document {
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt    DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  workspaceId  String         @map("workspace_id") @db.Uuid
+  workspace    Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   chunks       Chunk[]
 
-  @@unique([sourceUri, checksum])
+  @@unique([workspaceId, sourceUri, checksum])
   @@index([deletedAt])
   @@index([status])
+  @@index([workspaceId])
   @@map("documents")
 }
 

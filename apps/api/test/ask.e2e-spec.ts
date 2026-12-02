@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
@@ -23,6 +24,7 @@ describe('API slice 2 ingest and ask', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let documentId: string;
+  let accessToken = '';
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -33,6 +35,15 @@ describe('API slice 2 ingest and ask', () => {
     await app.init();
     prisma = app.get(PrismaService);
     await prisma.document.deleteMany({ where: { sourceUri: SOURCE } });
+    const signedUp = await request(app.getHttpServer())
+      .post('/v1/auth/sign-up')
+      .send({
+        email: `ask-${randomUUID()}@example.com`,
+        password: 'local-demo-password',
+        displayName: 'Ask test',
+      })
+      .expect(201);
+    accessToken = signedUp.body.accessToken as string;
   });
 
   afterAll(async () => {
@@ -44,7 +55,10 @@ describe('API slice 2 ingest and ask', () => {
 
   async function waitUntilReady(id: string) {
     for (let attempt = 0; attempt < 90; attempt += 1) {
-      const response = await request(app.getHttpServer()).get(`/v1/documents/${id}`).expect(200);
+      const response = await request(app.getHttpServer())
+        .get(`/v1/documents/${id}`)
+        .set('authorization', `Bearer ${accessToken}`)
+        .expect(200);
       if (response.body.status === 'ready') {
         return response.body as { status: string; chunkCount: number };
       }
@@ -59,6 +73,7 @@ describe('API slice 2 ingest and ask', () => {
   it('ingests a synthetic document once, answers from it, and refuses an unrelated question', async () => {
     const created = await request(app.getHttpServer())
       .post('/v1/documents')
+      .set('authorization', `Bearer ${accessToken}`)
       .send({
         title: 'Staff password reset',
         sourceUri: SOURCE,
@@ -72,6 +87,7 @@ describe('API slice 2 ingest and ask', () => {
 
     const again = await request(app.getHttpServer())
       .post('/v1/documents')
+      .set('authorization', `Bearer ${accessToken}`)
       .send({
         title: 'Staff password reset',
         sourceUri: SOURCE,
@@ -86,6 +102,7 @@ describe('API slice 2 ingest and ask', () => {
 
     const cited = await request(app.getHttpServer())
       .post('/v1/ask')
+      .set('authorization', `Bearer ${accessToken}`)
       .send({
         question: 'Where is the Quartz-19 panel a Harborleaf owner uses to reset a staff password?',
       })
@@ -108,6 +125,7 @@ describe('API slice 2 ingest and ask', () => {
 
     const unknown = await request(app.getHttpServer())
       .post('/v1/ask')
+      .set('authorization', `Bearer ${accessToken}`)
       .send({ question: 'What is the melting point of tungsten in degrees Celsius?' })
       .expect(200);
 

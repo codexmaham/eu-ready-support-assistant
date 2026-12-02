@@ -10,9 +10,17 @@ This is portfolio practice by **Syeda Maham Fatima** (Full Stack AI Engineer, La
 
 Slice 1 still works: the Next.js shell, NestJS API, Postgres with pgvector, health and readiness, the error envelope, and CI.
 
-Slice 2 adds the path below. It is what the code does, not a roadmap item.
+Slice 2 still does the ingest and ask path below. Slice 3 puts a sign-in in front of it.
 
-- `POST /v1/documents` accepts markdown or text as JSON (`title`, `body`, optional `sourceUri`). The body is hashed with SHA-256. Posting the same source and the same bytes again returns the existing row and does not embed it a second time. A changed body for the same source replaces that row's chunks and queues a new job.
+- Email and password sign-up and sign-in. Passwords are hashed with argon2id. Wrong email and wrong password return the same message. A new account is an admin of a new empty workspace.
+- Access tokens are JWTs that last 15 minutes. Refresh tokens are random, stored only as a SHA-256 hash, and rotate on use. Presenting a refresh token that was already rotated or revoked revokes that token's family. Logout revokes the presented refresh token.
+- The API sets the refresh token as an httpOnly `SameSite=Lax` cookie on `/v1/auth`. `Secure` is set when `NODE_ENV=production` (local demo is HTTP, so the cookie is not marked Secure there). The web app copies that cookie onto its own origin and keeps the access token in a separate httpOnly cookie. Neither token is written to localStorage.
+- Cookie-changing web routes reject a browser `Origin` that is not the configured web origin. That is the CSRF check for the cookie session. SameSite=Lax already blocks cross-site POSTs from other sites.
+- GitHub OAuth (authorization code, `state`, and PKCE) runs only when `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set. Otherwise the button is hidden and `GET /v1/meta` reports `oauth.github: false`. CI tests the callback with a fake GitHub client and does not call GitHub.
+- Admins can upload and delete documents. Any signed-in user can ask and list documents in their own workspace. Retrieval SQL filters on `workspace_id`. A member who posts a document gets 403.
+- Sign-in is rate limited per IP and per email. Ask is rate limited per user. Ingest is rate limited per user. The limiter is a Redis sorted-set window. Over the limit, the API returns 429, the usual error JSON, and `Retry-After`.
+- `GET /ready` checks Postgres and Redis. Helmet sets the API security headers. CORS allows only `WEB_ORIGINS` and credentials.
+- `POST /v1/documents` accepts markdown or text as JSON (`title`, `body`, optional `sourceUri`). The body is hashed with SHA-256. Posting the same source and the same bytes again, in the same workspace, returns the existing row and does not embed it a second time.
 - Ingest runs as a BullMQ job on Redis. Document status is `queued`, `processing`, `ready`, or `failed`. The worker runs inside the API process.
 - Chunking is deterministic and heading-aware. A chunk stores `document_id`, an ordinal, the heading path, and character offsets into the original text. Windows have a fixed size and overlap and do not cross a heading.
 - The default embedding provider is local [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) (Xenova ONNX, quantized, 384 dimensions) through Transformers.js. It does not need a paid API key. Tests do not download it; CI caches it first and then sets `EMBEDDING_ALLOW_REMOTE=false`.
@@ -21,18 +29,17 @@ Slice 2 adds the path below. It is what the code does, not a roadmap item.
 - `POST /v1/ask` embeds the question and takes a pgvector cosine top-k. Chunks under the similarity threshold (0.55 by default) are dropped. If none remain, the API returns `known: false` and a fixed "I don't know" answer. It does not fill the gap with outside knowledge.
 - With no API key, the answer is extractive: a label plus the retrieved chunk text. With a key, the model is told to use only those chunks. Any cited id that was not retrieved is dropped. If none of the cited ids were retrieved, the model text is discarded and the API says it does not know.
 - The web app enables the composer, shows the answer, citation chips that open the source snippet, the "I don't know" state, and loading and error states. A documents page lists ingested docs and status. The in-progress banner stays.
-- `GET /v1/meta` now reports `ask`, `retrieval`, and `embeddings` as true. `auth`, `piiRedaction`, `erasure`, `tracing`, and `eval` stay false.
+- `GET /v1/meta` reports `ask`, `retrieval`, `embeddings`, and `auth` as true. `piiRedaction`, `erasure`, `tracing`, and `eval` stay false.
 
 ## What does not work yet
 
 Do not treat any of these as available:
 
-- No sign-in UI, no JWT, no OAuth, no rate limit. Anyone who can reach the API can ingest and ask.
 - No PII redaction before a model call. That is slice 4. Do not send real personal data to this demo, including if you set an OpenAI key.
-- No erasure API, no audit log. Deleting a document row still cascades to its chunks, which is the lineage hook, but there is no erasure request flow.
+- No erasure API and no audit log. An admin can soft-delete a document in their workspace. That is not a person's erasure request, and it does not wipe embeddings by identity.
 - No tracing, no cost or latency product metrics, no eval suite, no Playwright run, no cloud deploy.
-- `GET /ready` checks Postgres only. It does not check Redis. If Redis is down, ingest fails and readiness can still say ok.
-- The OpenAI path is implemented and untested against a live key in CI.
+- The OpenAI path and the real GitHub token exchange are implemented and not called in CI.
+- There is no invite flow. A member in the same workspace as an admin exists as a role the guard enforces; the seed script only creates the demo admin.
 
 `GET /v1/meta` lists `POST /v1/privacy/erasure` under `routes.planned`. It is not implemented. Calling it returns 404.
 
@@ -43,15 +50,15 @@ flowchart LR
   browser[Browser]
   web["apps/web · Next.js"]
   api["apps/api · NestJS"]
-  redis["Redis · BullMQ"]
+  redis["Redis · queue and limits"]
   pg["PostgreSQL 16 + pgvector"]
   model["Local MiniLM ONNX"]
 
-  browser --> web
-  web -->|"POST /v1/documents, POST /v1/ask"| api
-  api -->|"ingest jobs"| redis
+  browser -->|"httpOnly cookies, no localStorage"| web
+  web -->|"Bearer access token"| api
+  api -->|"refresh hashes, users, workspace chunks"| pg
+  api -->|"ingest jobs and rate limits"| redis
   api -->|"embed question and chunks"| model
-  api -->|"chunks and cosine search"| pg
 ```
 
 The BullMQ worker runs in the API process. It is not a separate service. Probes stay unversioned. Product routes live under `/v1`.
@@ -77,13 +84,22 @@ pnpm dev
 In another shell, after the API is listening:
 
 ```bash
+# DEMO_ADMIN_EMAIL and DEMO_ADMIN_PASSWORD come from .env.example.
+# They are local demo values, not a real account.
 pnpm seed
+# The JSON field accessToken is the short-lived bearer token. The refresh token is only a cookie.
+TOKEN=$(curl -s http://127.0.0.1:43110/v1/auth/sign-in \
+  -H 'content-type: application/json' \
+  -d '{"email":"admin@example.com","password":"local-demo-password"}' \
+  | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).accessToken))")
 curl -s http://127.0.0.1:43110/v1/ask \
+  -H "authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' \
   -d '{"question":"How does a Harborleaf owner reset a staff password?"}'
 ```
 
 - Web: http://127.0.0.1:43123
+- Sign in: http://127.0.0.1:43123/sign-in
 - Ask page: http://127.0.0.1:43123/chat
 - Documents: http://127.0.0.1:43123/documents
 - API liveness: http://127.0.0.1:43110/health
@@ -121,8 +137,8 @@ These are a map, not a claim that the work is scheduled or staffed.
 | Slice | Adds | Status |
 | --- | --- | --- |
 | 1 | Web shell, API, Postgres + pgvector schema, health and readiness, tests, CI | In this repository |
-| 2 | Ingest synthetic demo docs, chunk, embed, ask with citations only from retrieved chunks | In this repository, for the behavior described above |
-| 3 | JWT and OAuth2, rate limits | Not started |
+| 2 | Ingest synthetic demo docs, chunk, embed, ask with citations only from retrieved chunks | In this repository |
+| 3 | Email and password sign-in, optional GitHub OAuth, workspace roles, Redis rate limits | In this repository, for the behavior described above |
 | 4 | PII redaction before any model call, erasure of a person including embeddings, audit log | Not started |
 | 5 | Tracing for cost and latency, eval suite as a CI gate | Not started |
 | 6 | Playwright | Not started |

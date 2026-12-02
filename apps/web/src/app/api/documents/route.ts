@@ -1,26 +1,32 @@
 import { NextResponse } from "next/server";
+import { assertSameOrigin, authedFetch } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-function apiBaseUrl() {
-  return (process.env.API_BASE_URL ?? "http://127.0.0.1:43110").replace(/\/$/, "");
+function jsonResponse(response: Response, payload: unknown) {
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  const retry = response.headers.get("retry-after");
+  if (retry) {
+    headers.set("Retry-After", retry);
+  }
+  return NextResponse.json(payload, { status: response.status, headers });
 }
 
 export async function GET() {
-  try {
-    const response = await fetch(`${apiBaseUrl()}/v1/documents`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8_000),
-    });
-    const payload: unknown = await response.json();
-    return NextResponse.json(payload, {
-      status: response.status,
-      headers: { "Cache-Control": "no-store" },
-    });
-  } catch {
-    return NextResponse.json(
-      { message: "The web server could not reach the API." },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
-    );
+  const response = await authedFetch("/v1/documents", { signal: AbortSignal.timeout(8_000) });
+  const payload: unknown = await response.json().catch(() => ({ message: "The API returned an unreadable body." }));
+  return jsonResponse(response, payload);
+}
+
+export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) {
+    return blocked;
   }
+  const response = await authedFetch("/v1/documents", {
+    method: "POST",
+    body: await request.text(),
+  });
+  const payload: unknown = await response.json().catch(() => ({ message: "The API returned an unreadable body." }));
+  return jsonResponse(response, payload);
 }

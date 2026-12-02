@@ -6,6 +6,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { RateLimitException } from '../../auth/rate-limit.exception';
 import { logger } from '../../logger/logger';
 import { requestContext } from '../../logger/request-context';
 
@@ -52,6 +53,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const body = this.toBody(exception, requestId, path);
     this.logException(exception, requestId, path, body.statusCode);
+    if (exception instanceof RateLimitException) {
+      response.setHeader('Retry-After', String(exception.retryAfterSeconds));
+    }
     response.status(body.statusCode).json(body);
   }
 

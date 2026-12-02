@@ -6,6 +6,11 @@ export class MetaController {
   @Get()
   @Header('Cache-Control', 'no-store')
   getMeta() {
-    return structuredClone(sliceStatus);
+    return {
+      ...structuredClone(sliceStatus),
+      oauth: {
+        github: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
+      },
+    };
   }
 }

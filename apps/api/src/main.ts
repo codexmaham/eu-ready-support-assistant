@@ -16,8 +16,8 @@ async function bootstrap() {
     const port = config.getOrThrow<number>('PORT');
     await app.listen(port, '0.0.0.0');
     logger.info(
-      { port, slice: 2, status: 'in_progress' },
-      'API listening. Ask uses retrieved demo chunks. No PII redaction yet.',
+      { port, slice: 3, status: 'in_progress' },
+      'API listening. Sign-in is required. No PII redaction yet.',
     );
   } catch (error) {
     logger.fatal({ err: error }, 'API failed to start');
