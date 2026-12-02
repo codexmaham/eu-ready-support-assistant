@@ -119,8 +119,12 @@ export function StatusPanel({
               <dd>{capabilityLine(status.meta, ["ask", "retrieval", "embeddings"])}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Sign-in / redaction / erasure</dt>
-              <dd>{capabilityLine(status.meta, ["auth", "piiRedaction", "erasure"])}</dd>
+              <dt className="text-muted-foreground">Sign-in</dt>
+              <dd>{capabilityLine(status.meta, ["auth"])}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Redaction / erasure</dt>
+              <dd>{capabilityLine(status.meta, ["piiRedaction", "erasure"])}</dd>
             </div>
           </dl>
         ) : (

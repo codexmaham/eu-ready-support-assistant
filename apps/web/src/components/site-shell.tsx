@@ -1,8 +1,11 @@
+import { AccountMenu } from "@/components/account-menu";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { SiteNav } from "@/components/site-nav";
+import { loadSession } from "@/lib/session";
 
-export function SiteShell({ children }: { children: React.ReactNode }) {
+export async function SiteShell({ children }: { children: React.ReactNode }) {
+  const user = await loadSession();
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <a
@@ -21,6 +24,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
             <Badge className="bg-progress text-progress-foreground md:mt-3">In progress</Badge>
           </div>
           <SiteNav />
+          <AccountMenu user={user} />
           <div className="mt-4 hidden md:mt-auto md:block">
             <Separator className="mb-4" />
             <p className="text-xs leading-5 text-muted-foreground">
@@ -37,8 +41,8 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="border-b bg-progress/10 px-4 py-2 text-sm sm:px-8">
             <span className="font-medium">In progress.</span> Portfolio practice, not a production
-            system. Questions use retrieved demo documents only. There is no sign-in, no PII
-            redaction, and no erasure yet.
+            system. Ask and documents require a sign-in. There is still no PII redaction and no
+            erasure.
           </p>
           <main id="content" className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
             {children}

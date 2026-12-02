@@ -3,6 +3,7 @@ import { validateEnvironment } from './validate-environment';
 const valid = {
   DATABASE_URL: 'postgresql://esa:esa_local_dev@127.0.0.1:54329/esa',
   WEB_ORIGINS: 'http://127.0.0.1:43123,http://localhost:43123',
+  JWT_ACCESS_SECRET: 'test-only-access-secret',
 };
 
 describe('validateEnvironment', () => {
@@ -21,7 +22,10 @@ describe('validateEnvironment', () => {
 
   it('rejects a missing database url', () => {
     expect(() =>
-      validateEnvironment({ WEB_ORIGINS: valid.WEB_ORIGINS }),
+      validateEnvironment({
+        WEB_ORIGINS: valid.WEB_ORIGINS,
+        JWT_ACCESS_SECRET: valid.JWT_ACCESS_SECRET,
+      }),
     ).toThrow(/DATABASE_URL/);
   });
 

@@ -92,4 +92,14 @@ export class EnvironmentVariables {
   @IsString()
   @MinLength(1)
   OPENAI_CHAT_MODEL!: string;
+
+  @IsString()
+  @MinLength(16)
+  JWT_ACCESS_SECRET!: string;
+
+  @IsString()
+  GITHUB_CLIENT_ID!: string;
+
+  @IsString()
+  GITHUB_CLIENT_SECRET!: string;
 }

@@ -13,4 +13,8 @@ process.env.DATABASE_URL ??=
   'postgresql://esa:esa_local_dev@127.0.0.1:54329/esa';
 process.env.REDIS_URL ??= 'redis://127.0.0.1:63799';
 process.env.EMBEDDING_ALLOW_REMOTE ??= 'false';
+process.env.JWT_ACCESS_SECRET ??= 'test-only-access-secret';
+process.env.SIGNIN_IP_LIMIT ??= '1000';
 delete process.env.OPENAI_API_KEY;
+delete process.env.GITHUB_CLIENT_ID;
+delete process.env.GITHUB_CLIENT_SECRET;

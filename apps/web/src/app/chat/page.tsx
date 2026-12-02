@@ -20,10 +20,10 @@ export default async function ChatPage() {
         </p>
         <h1 className="font-display text-3xl tracking-tight sm:text-4xl">Ask the demo documents</h1>
         <p className="text-muted-foreground">
-          A question is embedded and compared with Harborleaf chunks in Postgres. If nothing is
-          close enough, the answer is that the assistant does not know. With no API key, the
-          reply is extractive text from those chunks, not a language model. There is no sign-in
-          and no PII redaction.
+          A question is embedded and compared with your workspace&apos;s Harborleaf chunks. If
+          nothing is close enough, the answer is that the assistant does not know. With no API
+          key, the reply is extractive text from those chunks, not a language model. There is
+          still no PII redaction.
         </p>
       </header>
 

@@ -16,6 +16,11 @@ export function validateEnvironment(config: Record<string, unknown>) {
     ASK_SIMILARITY_THRESHOLD: config.ASK_SIMILARITY_THRESHOLD ?? 0.55,
     OPENAI_API_KEY: openAiKey,
     OPENAI_CHAT_MODEL: config.OPENAI_CHAT_MODEL ?? 'gpt-4o-mini',
+    JWT_ACCESS_SECRET: config.JWT_ACCESS_SECRET,
+    GITHUB_CLIENT_ID:
+      typeof config.GITHUB_CLIENT_ID === 'string' ? config.GITHUB_CLIENT_ID.trim() : '',
+    GITHUB_CLIENT_SECRET:
+      typeof config.GITHUB_CLIENT_SECRET === 'string' ? config.GITHUB_CLIENT_SECRET.trim() : '',
   };
 
   const validated = plainToInstance(EnvironmentVariables, candidate, {
@@ -48,5 +53,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
     ASK_SIMILARITY_THRESHOLD: validated.ASK_SIMILARITY_THRESHOLD,
     OPENAI_API_KEY: validated.OPENAI_API_KEY,
     OPENAI_CHAT_MODEL: validated.OPENAI_CHAT_MODEL,
+    JWT_ACCESS_SECRET: validated.JWT_ACCESS_SECRET,
+    GITHUB_CLIENT_ID: validated.GITHUB_CLIENT_ID,
+    GITHUB_CLIENT_SECRET: validated.GITHUB_CLIENT_SECRET,
   };
 }

@@ -25,7 +25,13 @@ const statusVariant = {
   failed: "destructive",
 } as const;
 
-export function DocumentsBoard({ initial }: { initial: DocumentsSnapshot }) {
+export function DocumentsBoard({
+  initial,
+  role,
+}: {
+  initial: DocumentsSnapshot;
+  role: "ADMIN" | "MEMBER";
+}) {
   const [snapshot, setSnapshot] = useState(initial);
   const [loading, setLoading] = useState(false);
 
@@ -53,8 +59,65 @@ export function DocumentsBoard({ initial }: { initial: DocumentsSnapshot }) {
 
   const documents = snapshot.state === "ready" ? snapshot.documents : null;
 
+  async function remove(id: string) {
+    const response = await fetch(`/api/documents/${id}`, { method: "DELETE" });
+    if (response.status === 403) {
+      setSnapshot({ state: "error", message: "You do not have access to delete documents." });
+      return;
+    }
+    if (response.status === 401) {
+      setSnapshot({ state: "error", message: "Your session ended. Sign in again." });
+      return;
+    }
+    if (!response.ok && response.status !== 204) {
+      setSnapshot({ state: "error", message: "Delete failed." });
+      return;
+    }
+    await refresh();
+  }
+
   return (
     <div className="space-y-4">
+      {role === "ADMIN" ? (
+        <form
+          className="space-y-2 rounded-xl bg-card p-4 ring-1 ring-foreground/10"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const data = new FormData(form);
+            void fetch("/api/documents", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                title: String(data.get("title") ?? ""),
+                body: String(data.get("body") ?? ""),
+              }),
+            }).then(async (response) => {
+              if (response.status === 403) {
+                setSnapshot({ state: "error", message: "You do not have access to upload documents." });
+                return;
+              }
+              if (response.status === 429) {
+                setSnapshot({ state: "error", message: "Too many uploads. Try again shortly." });
+                return;
+              }
+              if (!response.ok) {
+                setSnapshot({ state: "error", message: "Upload failed." });
+                return;
+              }
+              form.reset();
+              await refresh();
+            });
+          }}
+        >
+          <p className="text-sm font-medium">Upload markdown</p>
+          <input name="title" required placeholder="Title" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          <textarea name="body" required minLength={1} rows={4} placeholder="Markdown" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          <Button type="submit">Queue ingest</Button>
+        </form>
+      ) : (
+        <p className="text-sm text-muted-foreground">Members can read documents. Only an admin can upload or delete.</p>
+      )}
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {loading
@@ -96,6 +159,11 @@ export function DocumentsBoard({ initial }: { initial: DocumentsSnapshot }) {
                 <th scope="col" className="px-3 py-2 font-medium">
                   Source
                 </th>
+                {role === "ADMIN" ? (
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -112,6 +180,13 @@ export function DocumentsBoard({ initial }: { initial: DocumentsSnapshot }) {
                   </td>
                   <td className="px-3 py-3">{document.chunkCount}</td>
                   <td className="px-3 py-3 font-mono text-xs">{document.sourceUri}</td>
+                  {role === "ADMIN" ? (
+                    <td className="px-3 py-3">
+                      <button type="button" className="underline" onClick={() => void remove(document.id)}>
+                        Delete
+                      </button>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
