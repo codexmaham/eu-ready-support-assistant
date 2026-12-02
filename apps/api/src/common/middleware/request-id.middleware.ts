@@ -23,7 +23,8 @@ export function requestIdMiddleware(
       {
         requestId,
         method: req.method,
-        path: req.originalUrl ?? req.url,
+        // Query strings are dropped: they can carry codes, emails, or search text.
+        path: (req.originalUrl ?? req.url ?? '').split('?')[0],
         status: res.statusCode,
         durationMs: Math.round(durationMs * 100) / 100,
       },

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { Prisma } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { logger } from '../logger/logger';
 import type { PublicUser } from './access-claims';
@@ -27,6 +28,7 @@ export class AuthService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
+    private readonly audit: AuditService,
     @Inject(GITHUB_OAUTH) private readonly github: GithubOAuth,
   ) {}
 
@@ -69,6 +71,15 @@ export class AuthService implements OnModuleInit {
         });
         return created;
       });
+      await this.audit.record({
+        action: 'auth.sign_up',
+        actorType: 'user',
+        actorUserId: user.id,
+        targetType: 'user',
+        targetId: user.id,
+        workspaceId: user.workspaceId,
+        metadata: { method: 'password' },
+      });
       return this.sessionFor(user);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -88,8 +99,27 @@ export class AuthService implements OnModuleInit {
     const hash = user?.passwordHash ?? this.dummyHash;
     const matches = await verifyPassword(hash, input.password);
     if (!user || !user.passwordHash || !matches || user.status !== 'ACTIVE' || user.erasedAt) {
+      // The email is not stored. A known account is recorded by id so its
+      // workspace admin can see failed attempts; an unknown one has no target.
+      await this.audit.record({
+        action: 'auth.sign_in_failed',
+        actorType: 'anonymous',
+        targetType: user ? 'user' : null,
+        targetId: user?.id ?? null,
+        workspaceId: user?.workspaceId ?? null,
+        metadata: { method: 'password', knownAccount: Boolean(user) },
+      });
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
+    await this.audit.record({
+      action: 'auth.sign_in',
+      actorType: 'user',
+      actorUserId: user.id,
+      targetType: 'user',
+      targetId: user.id,
+      workspaceId: user.workspaceId,
+      metadata: { method: 'password' },
+    });
     return this.sessionFor(user);
   }
 
@@ -166,6 +196,15 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException(OAUTH_FAILED);
     }
     const user = await this.linkGithub(profile);
+    await this.audit.record({
+      action: 'auth.sign_in',
+      actorType: 'user',
+      actorUserId: user.id,
+      targetType: 'user',
+      targetId: user.id,
+      workspaceId: user.workspaceId,
+      metadata: { method: 'github' },
+    });
     return this.sessionFor(user);
   }
 

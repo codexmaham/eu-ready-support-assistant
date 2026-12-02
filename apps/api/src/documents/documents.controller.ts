@@ -41,9 +41,13 @@ export class DocumentsController {
     @Res({ passthrough: true }) response: Response,
   ) {
     await this.rates.enforce(`ingest:user:${user.sub}`, INGEST_LIMIT, INGEST_WINDOW_MS);
-    const result = await this.documents.create(user.workspaceId, body);
+    const result = await this.documents.create(user.workspaceId, body, user.sub);
     response.status(result.idempotent ? 200 : 202);
-    return { idempotent: result.idempotent, ...result.document };
+    return {
+      idempotent: result.idempotent,
+      redactionCount: result.redactionCount,
+      ...result.document,
+    };
   }
 
   @Get()
@@ -71,6 +75,19 @@ export class DocumentsController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
     await this.rates.enforce(`ingest:user:${user.sub}`, INGEST_LIMIT, INGEST_WINDOW_MS);
-    await this.documents.remove(user.workspaceId, id);
+    await this.documents.remove(user.workspaceId, id, user.sub);
+  }
+
+  /** Hard erasure. Separate from DELETE, which stays a slice 3 soft delete. */
+  @Post(':id/erase')
+  @Roles('ADMIN')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async erase(
+    @CurrentUser() user: AccessClaims,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+  ) {
+    await this.rates.enforce(`ingest:user:${user.sub}`, INGEST_LIMIT, INGEST_WINDOW_MS);
+    return this.documents.erase(user.workspaceId, id, user.sub);
   }
 }

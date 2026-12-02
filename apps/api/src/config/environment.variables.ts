@@ -102,4 +102,17 @@ export class EnvironmentVariables {
 
   @IsString()
   GITHUB_CLIENT_SECRET!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(3650)
+  ASK_HISTORY_RETENTION_DAYS!: number;
+
+  /** 0 disables the scheduler (tests). The purge can still run on demand. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(7 * 24 * 60 * 60 * 1000)
+  RETENTION_SWEEP_EVERY_MS!: number;
 }

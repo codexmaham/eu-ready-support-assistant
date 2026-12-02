@@ -20,7 +20,7 @@ export default async function HomePage() {
     <div className="space-y-8">
       <header className="max-w-2xl space-y-3">
         <p className="text-sm font-medium tracking-wide text-progress uppercase">
-          Slice 3 · In progress
+          Slice 4 · In progress
         </p>
         <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-5xl">
           EU-ready Support Assistant
@@ -44,6 +44,9 @@ export default async function HomePage() {
               <li>Ingest of markdown for an admin, searched only inside that workspace.</li>
               <li>Ask, with citations, or an explicit &quot;I don&apos;t know&quot; when nothing is close enough.</li>
               <li>Redis rate limits on sign-in, ask, and ingest.</li>
+              <li>Pattern-based redaction of emails, phones, IBANs, cards, IPs, and cued names before a question is embedded, stored, or logged.</li>
+              <li>Document erasure (chunks and vectors too), account erasure as a background job with a receipt, a JSON export, and ask history retention.</li>
+              <li>An append-only audit log that admins can read.</li>
             </ul>
           </CardContent>
         </Card>
@@ -54,9 +57,9 @@ export default async function HomePage() {
           </CardHeader>
           <CardContent>
             <ul className="list-disc space-y-2 pl-5">
-              <li>It does not redact personal data before a model call.</li>
-              <li>It does not erase a person, including embeddings.</li>
-              <li>It does not record traces or gate a build on an eval suite.</li>
+              <li>It does not catch every kind of personal data. Free-text names without a cue, addresses, and IDs are not detected.</li>
+              <li>It is not a GDPR certification or legal advice.</li>
+              <li>It does not record traces or cost, gate a build on an eval suite, run Playwright, or deploy anywhere.</li>
             </ul>
           </CardContent>
         </Card>

@@ -30,6 +30,15 @@ enum UserStatus {
   @@map("user_status")
 }
 
+enum ErasureStatus {
+  REQUESTED
+  RUNNING
+  COMPLETED
+  FAILED
+
+  @@map("erasure_status")
+}
+
 enum DocumentStatus {
   QUEUED
   PROCESSING
@@ -41,18 +50,22 @@ enum DocumentStatus {
 
 /// One tenant. Documents and retrieval never cross this boundary.
 model Workspace {
-  id        String     @id @default(uuid()) @db.Uuid
-  name      String
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  users     User[]
-  documents Document[]
+  id                      String       @id @default(uuid()) @db.Uuid
+  name                    String
+  /// Slice 4: when true, document title and body are redacted before storage and embedding.
+  redactDocumentsOnIngest Boolean      @default(false) @map("redact_documents_on_ingest")
+  createdAt               DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  users                   User[]
+  documents               Document[]
+  askHistory              AskHistory[]
 
   @@map("workspaces")
 }
 
 /// A person who can sign in. `passwordHash` is null for an OAuth-only account.
-/// `erasedAt` is reserved for a later erasure slice.
+/// Erasure deletes the row. `erasedAt` and `ERASED` are kept for compatibility
+/// and are not used by the slice 4 erasure job.
 model User {
   id            String         @id @default(uuid()) @db.Uuid
   email         String         @unique
@@ -67,6 +80,8 @@ model User {
   erasedAt      DateTime?      @map("erased_at") @db.Timestamptz(6)
   identities    Identity[]
   refreshTokens RefreshToken[]
+  askHistory    AskHistory[]
+  documents     Document[]     @relation("DocumentUploader")
 
   @@index([status])
   @@index([workspaceId])
@@ -134,9 +149,13 @@ model Document {
   deletedAt    DateTime?      @map("deleted_at") @db.Timestamptz(6)
   workspaceId  String         @map("workspace_id") @db.Uuid
   workspace    Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Who uploaded it. Set to null if that user row is ever removed outside the erasure job.
+  uploadedById String?        @map("uploaded_by_id") @db.Uuid
+  uploadedBy   User?          @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
   chunks       Chunk[]
 
   @@unique([workspaceId, sourceUri, checksum])
+  @@index([uploadedById])
   @@index([deletedAt])
   @@index([status])
   @@index([workspaceId])
@@ -148,22 +167,83 @@ model Document {
 /// `embeddingModel` and `embeddingDim` record which model wrote the vector.
 /// Retrieval only compares chunks from the active model.
 model Chunk {
-  id              String                      @id @default(uuid()) @db.Uuid
-  documentId      String                      @map("document_id") @db.Uuid
-  document        Document                    @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  chunkIndex      Int                         @map("chunk_index")
-  headingPath     String                      @default("") @map("heading_path")
-  startOffset     Int                         @map("start_offset")
-  endOffset       Int                         @map("end_offset")
-  content         String
-  tokenCount      Int?                        @map("token_count")
-  embeddingModel  String?                     @map("embedding_model")
-  embeddingDim    Int?                        @map("embedding_dim")
-  embedding       Unsupported("vector(384)")?
-  createdAt       DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  id             String                      @id @default(uuid()) @db.Uuid
+  documentId     String                      @map("document_id") @db.Uuid
+  document       Document                    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex     Int                         @map("chunk_index")
+  headingPath    String                      @default("") @map("heading_path")
+  startOffset    Int                         @map("start_offset")
+  endOffset      Int                         @map("end_offset")
+  content        String
+  tokenCount     Int?                        @map("token_count")
+  embeddingModel String?                     @map("embedding_model")
+  embeddingDim   Int?                        @map("embedding_dim")
+  embedding      Unsupported("vector(384)")?
+  createdAt      DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@unique([documentId, chunkIndex])
   @@index([documentId])
   @@index([embedding], map: "chunks_embedding_hnsw_idx")
   @@map("chunks")
+}
+
+/// One asked question. Only the redacted text is stored. Purged after
+/// ASK_HISTORY_RETENTION_DAYS by the retention job, and on user erasure.
+model AskHistory {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId      String    @map("workspace_id") @db.Uuid
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  redactedQuestion String    @map("redacted_question")
+  redactionCount   Int       @default(0) @map("redaction_count")
+  known            Boolean
+  citedDocumentIds String[]  @default([]) @map("cited_document_ids") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([workspaceId])
+  @@index([createdAt])
+  @@map("ask_history")
+}
+
+/// A person's erasure request. Holds ids and counts only, no personal data.
+/// `subjectUserId` has no foreign key on purpose: the user row is deleted.
+/// `receiptTokenHash` lets the requester read the receipt after their account is gone.
+model ErasureRequest {
+  id               String        @id @default(uuid()) @db.Uuid
+  subjectUserId    String        @map("subject_user_id") @db.Uuid
+  requestedById    String        @map("requested_by_id") @db.Uuid
+  workspaceId      String        @map("workspace_id") @db.Uuid
+  reassignToUserId String?       @map("reassign_to_user_id") @db.Uuid
+  status           ErasureStatus @default(REQUESTED)
+  receipt          Json?
+  errorMessage     String?       @map("error_message")
+  receiptTokenHash String        @map("receipt_token_hash")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  startedAt        DateTime?     @map("started_at") @db.Timestamptz(6)
+  completedAt      DateTime?     @map("completed_at") @db.Timestamptz(6)
+
+  @@index([subjectUserId])
+  @@index([workspaceId])
+  @@map("erasure_requests")
+}
+
+/// Append-only audit trail. A database trigger rejects UPDATE, DELETE, and
+/// TRUNCATE. No emails, names, IPs, or question text: ids, action names, and counts.
+model AuditEvent {
+  id          BigInt   @id @default(autoincrement())
+  occurredAt  DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  actorType   String   @map("actor_type")
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String
+  targetType  String?  @map("target_type")
+  targetId    String?  @map("target_id")
+  workspaceId String?  @map("workspace_id") @db.Uuid
+  requestId   String?  @map("request_id")
+  metadata    Json     @default("{}")
+
+  @@index([workspaceId, id])
+  @@index([actorUserId])
+  @@map("audit_events")
 }

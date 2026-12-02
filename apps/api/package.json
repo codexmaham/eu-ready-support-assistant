@@ -2,7 +2,7 @@
   "name": "@eu-ready/api",
   "version": "0.1.0",
   "private": true,
-  "description": "In-progress API for the EU-ready Support Assistant. Slice 2 ingests synthetic docs and answers from retrieved chunks. Not production.",
+  "description": "In-progress API for the EU-ready Support Assistant. Slice 4 adds PII redaction, erasure, export, retention, and an audit log on top of sign-in and cited answers. Portfolio practice, not production.",
   "license": "MIT",
   "scripts": {
     "build": "nest build",

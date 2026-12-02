@@ -17,7 +17,30 @@ type AskResult = {
   mode: "extractive" | "llm";
   answer: string;
   citations: Citation[];
+  redaction?: {
+    applied: boolean;
+    counts: Record<string, number>;
+    question: string;
+  };
 };
+
+function RedactionNote({ redaction }: { redaction: NonNullable<AskResult["redaction"]> }) {
+  if (!redaction.applied) {
+    return null;
+  }
+  const summary = Object.entries(redaction.counts)
+    .map(([type, count]) => `${count} ${type.toLowerCase()}`)
+    .join(", ");
+  return (
+    <div className="mb-2 rounded-md border border-dashed px-3 py-2 text-xs">
+      <Badge variant="secondary">Redacted</Badge>{" "}
+      <span className="text-muted-foreground">
+        Personal data was replaced before search, storage, and logging ({summary}). Sent as:
+      </span>
+      <p className="mt-1 font-mono whitespace-pre-wrap">{redaction.question}</p>
+    </div>
+  );
+}
 
 type Turn =
   | { id: string; role: "user"; text: string }
@@ -120,9 +143,11 @@ export function ChatPanel() {
               );
             }
             const { result } = turn;
+            const note = result.redaction ? <RedactionNote redaction={result.redaction} /> : null;
             if (!result.known) {
               return (
                 <li key={turn.id} className="rounded-md border border-dashed px-3 py-3 text-sm">
+                  {note}
                   <p className="font-medium">I don&apos;t know</p>
                   <p className="mt-1 text-muted-foreground">{result.answer}</p>
                 </li>
@@ -130,6 +155,7 @@ export function ChatPanel() {
             }
             return (
               <li key={turn.id} className="text-sm">
+                {note}
                 <p className="font-medium">
                   {result.mode === "llm" ? "Answer from the language model" : "Extractive answer"}
                 </p>

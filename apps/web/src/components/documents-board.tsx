@@ -28,12 +28,53 @@ const statusVariant = {
 export function DocumentsBoard({
   initial,
   role,
+  redactOnIngest,
 }: {
   initial: DocumentsSnapshot;
   role: "ADMIN" | "MEMBER";
+  redactOnIngest: boolean | null;
 }) {
   const [snapshot, setSnapshot] = useState(initial);
   const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [redact, setRedact] = useState(redactOnIngest);
+
+  async function toggleRedaction(next: boolean) {
+    const response = await fetch("/api/workspace/settings", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ redactDocumentsOnIngest: next }),
+    });
+    if (!response.ok) {
+      setSnapshot({ state: "error", message: "Could not change the ingest redaction setting." });
+      return;
+    }
+    setRedact(next);
+    setNotice(next ? "New uploads will be redacted before storage and embedding." : "New uploads are stored as written.");
+  }
+
+  async function erase(id: string, title: string) {
+    const sure = window.confirm(
+      `Erase "${title}" permanently? The document, its chunks, and their vectors are deleted. This cannot be undone.`,
+    );
+    if (!sure) {
+      return;
+    }
+    const response = await fetch(`/api/documents/${id}/erase`, { method: "POST" });
+    const payload = (await response.json().catch(() => ({}))) as {
+      chunksDeleted?: number;
+      embeddingsDeleted?: number;
+      message?: string;
+    };
+    if (!response.ok) {
+      setSnapshot({ state: "error", message: payload.message ?? "Erase failed." });
+      return;
+    }
+    setNotice(
+      `Erased. ${payload.chunksDeleted ?? 0} chunks and ${payload.embeddingsDeleted ?? 0} vectors deleted.`,
+    );
+    await refresh();
+  }
 
   async function refresh() {
     setLoading(true);
@@ -111,12 +152,22 @@ export function DocumentsBoard({
           }}
         >
           <p className="text-sm font-medium">Upload markdown</p>
+          {redact !== null ? (
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={redact}
+                onChange={(event) => void toggleRedaction(event.currentTarget.checked)}
+              />
+              Redact personal data in uploads before storage and embedding (workspace setting)
+            </label>
+          ) : null}
           <input name="title" required placeholder="Title" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
           <textarea name="body" required minLength={1} rows={4} placeholder="Markdown" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
           <Button type="submit">Queue ingest</Button>
         </form>
       ) : (
-        <p className="text-sm text-muted-foreground">Members can read documents. Only an admin can upload or delete.</p>
+        <p className="text-sm text-muted-foreground">Members can read documents. Only an admin can upload, delete, or erase.</p>
       )}
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -130,6 +181,11 @@ export function DocumentsBoard({
           Refresh
         </Button>
       </div>
+      {notice ? (
+        <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
+          {notice}
+        </p>
+      ) : null}
       {snapshot.state === "error" ? (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {snapshot.message}
@@ -181,9 +237,22 @@ export function DocumentsBoard({
                   <td className="px-3 py-3">{document.chunkCount}</td>
                   <td className="px-3 py-3 font-mono text-xs">{document.sourceUri}</td>
                   {role === "ADMIN" ? (
-                    <td className="px-3 py-3">
-                      <button type="button" className="underline" onClick={() => void remove(document.id)}>
+                    <td className="space-x-3 px-3 py-3 whitespace-nowrap">
+                      <button
+                        type="button"
+                        className="underline"
+                        title="Hides the document from search. Chunks and vectors stay in the database."
+                        onClick={() => void remove(document.id)}
+                      >
                         Delete
+                      </button>
+                      <button
+                        type="button"
+                        className="text-destructive underline"
+                        title="Deletes the document, its chunks, and their vectors."
+                        onClick={() => void erase(document.id, document.title)}
+                      >
+                        Erase permanently
                       </button>
                     </td>
                   ) : null}

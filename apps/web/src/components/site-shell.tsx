@@ -41,8 +41,8 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="border-b bg-progress/10 px-4 py-2 text-sm sm:px-8">
             <span className="font-medium">In progress.</span> Portfolio practice, not a production
-            system. Ask and documents require a sign-in. There is still no PII redaction and no
-            erasure.
+            system. Ask and documents require a sign-in. Redaction is pattern based and this is not
+            a legal compliance claim.
           </p>
           <main id="content" className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
             {children}

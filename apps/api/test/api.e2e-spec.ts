@@ -39,7 +39,7 @@ describe('API slice 1', () => {
     expect(response.body).toEqual({
       status: 'ok',
       service: 'eu-ready-support-assistant-api',
-      slice: 3,
+      slice: 4,
       statusLabel: 'in_progress',
     });
   });
@@ -53,25 +53,29 @@ describe('API slice 1', () => {
     expect(response.headers['x-request-id']).toEqual(expect.any(String));
   });
 
-  it('GET /v1/meta reports slice 3 auth and leaves redaction, erasure, tracing, and eval off', async () => {
+  it('GET /v1/meta reports slice 4 privacy features and leaves tracing and eval off', async () => {
     const response = await request(app.getHttpServer()).get('/v1/meta').expect(200);
 
     expect(response.body.status).toBe('in_progress');
-    expect(response.body.slice).toBe(3);
+    expect(response.body.slice).toBe(4);
     expect(response.body.capabilities).toEqual({
       ask: true,
       retrieval: true,
       embeddings: true,
       auth: true,
-      piiRedaction: false,
-      erasure: false,
+      piiRedaction: true,
+      erasure: true,
+      dataExport: true,
+      retention: true,
+      auditLog: true,
       tracing: false,
       eval: false,
     });
     expect(response.body.oauth).toEqual({ github: false });
     expect(response.body.routes.live).toContain('POST /v1/auth/sign-in');
     expect(response.body.routes.live).toContain('POST /v1/ask');
-    expect(response.body.routes.planned).toEqual(['POST /v1/privacy/erasure']);
+    expect(response.body.routes.live).toContain('POST /v1/privacy/erasure');
+    expect(response.body.routes.planned).toEqual([]);
   });
 
   it('GET /v1/does-not-exist returns the error envelope and the request id', async () => {

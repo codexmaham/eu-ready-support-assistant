@@ -15,8 +15,8 @@ export function configureApp(app: INestApplication) {
   app.enableCors({
     origin: origins,
     credentials: true,
-    methods: ['GET', 'HEAD', 'POST', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['content-type', 'authorization', 'x-request-id'],
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['content-type', 'authorization', 'x-request-id', 'x-erasure-receipt-token'],
     exposedHeaders: ['x-request-id', 'retry-after'],
   });
   app.enableVersioning({

@@ -13,5 +13,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/chat", "/documents"],
+  matcher: ["/chat", "/documents", "/privacy", "/audit"],
 };
