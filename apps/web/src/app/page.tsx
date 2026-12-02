@@ -20,15 +20,15 @@ export default async function HomePage() {
     <div className="space-y-8">
       <header className="max-w-2xl space-y-3">
         <p className="text-sm font-medium tracking-wide text-progress uppercase">
-          Slice 1 · In progress
+          Slice 2 · In progress
         </p>
         <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-5xl">
           EU-ready Support Assistant
         </h1>
         <p className="text-lg text-muted-foreground">
-          A help-desk shell for a fictional EU SaaS. Staff will eventually ask questions against
-          synthetic demo documents. This repository is portfolio practice by Syeda Maham Fatima. It
-          is not a client project and it is not deployed as a production service.
+          A help desk for Harborleaf, a fictional EU invoicing SaaS. Questions are answered from
+          synthetic demo documents, with citations. This repository is portfolio practice by Syeda
+          Maham Fatima. It is not a client project and it is not a production service.
         </p>
       </header>
 
@@ -40,32 +40,37 @@ export default async function HomePage() {
           </CardHeader>
           <CardContent>
             <ul className="list-disc space-y-2 pl-5">
-              <li>This Next.js shell, including an empty chat page.</li>
-              <li>A NestJS API with <span className="font-mono text-xs">/health</span>, <span className="font-mono text-xs">/ready</span>, and <span className="font-mono text-xs">/v1/meta</span>.</li>
-              <li>PostgreSQL with pgvector, and tables for users, documents, and chunks.</li>
-              <li>The status card on this page, read by the web server from that API.</li>
+              <li>Ingest of markdown, chunked and embedded as a Redis job.</li>
+              <li>Ask, with citations, or an explicit &quot;I don&apos;t know&quot; when nothing is close enough.</li>
+              <li>A local embedding model by default. No paid API key is required.</li>
+              <li>Health, readiness, and the status card on this page.</li>
             </ul>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle>What this slice does not do</CardTitle>
-            <CardDescription>Later slices. None of these run today.</CardDescription>
+            <CardDescription>Still not built. Do not treat these as available.</CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="list-disc space-y-2 pl-5">
-              <li>It does not answer questions or call a language model.</li>
-              <li>It does not ingest documents or write embeddings.</li>
-              <li>It does not sign anyone in, redact text, or erase data.</li>
+              <li>It does not sign anyone in, and it does not rate-limit.</li>
+              <li>It does not redact personal data before a model call.</li>
+              <li>It does not erase a person, including embeddings.</li>
               <li>It does not record traces or gate a build on an eval suite.</li>
             </ul>
           </CardContent>
         </Card>
       </div>
 
-      <Link href="/chat" className={cn(buttonVariants({ size: "lg" }))}>
-        Open the chat shell
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/chat" className={cn(buttonVariants({ size: "lg" }))}>
+          Ask a question
+        </Link>
+        <Link href="/documents" className={cn(buttonVariants({ size: "lg", variant: "outline" }))}>
+          View documents
+        </Link>
+      </div>
 
       <StatusPanel
         initial={status}

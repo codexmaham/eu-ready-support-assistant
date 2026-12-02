@@ -29,13 +29,24 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     env:
       NODE_ENV: test
       PORT: 43110
       DATABASE_URL: postgresql://esa:esa_local_dev@127.0.0.1:5432/esa
+      REDIS_URL: redis://127.0.0.1:6379
       WEB_ORIGINS: http://127.0.0.1:43123,http://localhost:43123
       LOG_LEVEL: silent
       API_BASE_URL: http://127.0.0.1:43110
+      EMBEDDING_ALLOW_REMOTE: "false"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,6 +64,11 @@ jobs:
 
       - name: Install
         run: pnpm install --frozen-lockfile
+
+      - name: Cache the local embedding model
+        run: pnpm embeddings:prefetch
+        env:
+          EMBEDDING_ALLOW_REMOTE: "true"
 
       - name: Generate Prisma client
         run: pnpm db:generate

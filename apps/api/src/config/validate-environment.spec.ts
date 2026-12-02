@@ -6,7 +6,7 @@ const valid = {
 };
 
 describe('validateEnvironment', () => {
-  it('applies slice 1 defaults', () => {
+  it('applies local defaults', () => {
     const env = validateEnvironment(valid);
     expect(env.NODE_ENV).toBe('development');
     expect(env.PORT).toBe(43110);

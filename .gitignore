@@ -19,3 +19,4 @@ pnpm-debug.log*
 .vercel
 .idea
 .vscode
+.cache/

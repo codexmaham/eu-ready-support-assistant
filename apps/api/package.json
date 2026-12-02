@@ -2,7 +2,7 @@
   "name": "@eu-ready/api",
   "version": "0.1.0",
   "private": true,
-  "description": "In-progress API for the EU-ready Support Assistant. Slice 1: health, readiness, and schema. No model calls.",
+  "description": "In-progress API for the EU-ready Support Assistant. Slice 2 ingests synthetic docs and answers from retrieved chunks. Not production.",
   "license": "MIT",
   "scripts": {
     "build": "nest build",
@@ -13,21 +13,27 @@
     "test": "node ./scripts/assert-node-version.mjs && node --experimental-vm-modules --disable-warning=ExperimentalWarning ./node_modules/jest/bin/jest.js --runInBand",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
+    "embeddings:prefetch": "node ./scripts/prefetch-embedding-model.mjs",
+    "seed": "node ./scripts/seed-demo-docs.mjs",
     "postinstall": "prisma generate"
   },
   "prisma": {
     "schema": "prisma/schema.prisma"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@nestjs/bullmq": "^12.0.2",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/platform-express": "^12.0.1",
     "@nestjs/terminus": "^12.2.0",
     "@prisma/client": "6.19.3",
+    "bullmq": "^6.7.10",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^16.6.1",
+    "ioredis": "^6.1.0",
     "pino": "^10.4.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"

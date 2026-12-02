@@ -11,3 +11,6 @@ process.env.PORT ??= '43110';
 process.env.WEB_ORIGINS ??= 'http://127.0.0.1:43123,http://localhost:43123';
 process.env.DATABASE_URL ??=
   'postgresql://esa:esa_local_dev@127.0.0.1:54329/esa';
+process.env.REDIS_URL ??= 'redis://127.0.0.1:63799';
+process.env.EMBEDDING_ALLOW_REMOTE ??= 'false';
+delete process.env.OPENAI_API_KEY;

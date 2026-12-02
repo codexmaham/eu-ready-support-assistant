@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s · EU-ready Support Assistant",
   },
   description:
-    "In-progress portfolio practice by Syeda Maham Fatima. Slice 1 is a web shell and API. It does not answer questions.",
+    "In-progress portfolio practice by Syeda Maham Fatima. Synthetic Harborleaf demo documents, local embeddings, and answers that cite retrieved chunks. Not a production system.",
 };
 
 export default function RootLayout({
