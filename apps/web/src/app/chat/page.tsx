@@ -22,8 +22,9 @@ export default async function ChatPage() {
         <p className="text-muted-foreground">
           A question is embedded and compared with your workspace&apos;s Harborleaf chunks. If
           nothing is close enough, the answer is that the assistant does not know. With no API
-          key, the reply is extractive text from those chunks, not a language model. There is
-          still no PII redaction.
+          key, the reply is extractive text from those chunks, not a language model. Emails, phone
+          numbers, IBANs, card numbers, IP addresses, and cued names are redacted before the
+          question is embedded, stored, or logged. Detection is pattern based and can miss things.
         </p>
       </header>
 

@@ -31,8 +31,25 @@ async function loadDocuments(): Promise<DocumentsSnapshot> {
   return { state: "ready", documents: Array.isArray(rows) ? rows : [] };
 }
 
+async function loadRedactOnIngest(): Promise<boolean | null> {
+  try {
+    const response = await authedFetch("/v1/workspace", { signal: AbortSignal.timeout(8_000) });
+    if (!response.ok) {
+      return null;
+    }
+    const body = (await response.json()) as { redactDocumentsOnIngest?: unknown };
+    return typeof body.redactDocumentsOnIngest === "boolean" ? body.redactDocumentsOnIngest : null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function DocumentsPage() {
-  const [initial, user] = await Promise.all([loadDocuments(), loadSession()]);
+  const [initial, user, redactOnIngest] = await Promise.all([
+    loadDocuments(),
+    loadSession(),
+    loadRedactOnIngest(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -43,11 +60,15 @@ export default async function DocumentsPage() {
         <h1 className="font-display text-3xl tracking-tight sm:text-4xl">Demo documents</h1>
         <p className="text-muted-foreground">
           These rows belong to your workspace. Harborleaf is not a real company. Admins can
-          upload and delete. Members can read the list and ask questions. There is no PII
-          redaction.
+          upload, delete, and erase. Delete only hides a document from search; erase removes the
+          document, its chunks, and their vectors. Members can read the list and ask questions.
         </p>
       </header>
-      <DocumentsBoard initial={initial} role={user?.role ?? "MEMBER"} />
+      <DocumentsBoard
+        initial={initial}
+        role={user?.role ?? "MEMBER"}
+        redactOnIngest={user?.role === "ADMIN" ? redactOnIngest : null}
+      />
     </div>
   );
 }

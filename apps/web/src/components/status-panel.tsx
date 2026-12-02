@@ -123,8 +123,8 @@ export function StatusPanel({
               <dd>{capabilityLine(status.meta, ["auth"])}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Redaction / erasure</dt>
-              <dd>{capabilityLine(status.meta, ["piiRedaction", "erasure"])}</dd>
+              <dt className="text-muted-foreground">Redaction / erasure / audit</dt>
+              <dd>{capabilityLine(status.meta, ["piiRedaction", "erasure", "auditLog"])}</dd>
             </div>
           </dl>
         ) : (

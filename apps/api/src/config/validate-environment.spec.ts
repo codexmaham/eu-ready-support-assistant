@@ -43,4 +43,14 @@ describe('validateEnvironment', () => {
       validateEnvironment({ ...valid, LOG_LEVEL: 'loud' }),
     ).toThrow(/LOG_LEVEL/);
   });
+
+  it('defaults and validates the ask history retention', () => {
+    const env = validateEnvironment(valid);
+    expect(env.ASK_HISTORY_RETENTION_DAYS).toBe(30);
+    expect(env.RETENTION_SWEEP_EVERY_MS).toBe(3_600_000);
+    expect(validateEnvironment({ ...valid, ASK_HISTORY_RETENTION_DAYS: '7' }).ASK_HISTORY_RETENTION_DAYS).toBe(7);
+    expect(() => validateEnvironment({ ...valid, ASK_HISTORY_RETENTION_DAYS: '0' })).toThrow(
+      /ASK_HISTORY_RETENTION_DAYS/,
+    );
+  });
 });

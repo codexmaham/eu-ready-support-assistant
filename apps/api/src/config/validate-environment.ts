@@ -21,6 +21,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
       typeof config.GITHUB_CLIENT_ID === 'string' ? config.GITHUB_CLIENT_ID.trim() : '',
     GITHUB_CLIENT_SECRET:
       typeof config.GITHUB_CLIENT_SECRET === 'string' ? config.GITHUB_CLIENT_SECRET.trim() : '',
+    ASK_HISTORY_RETENTION_DAYS: config.ASK_HISTORY_RETENTION_DAYS ?? 30,
+    RETENTION_SWEEP_EVERY_MS: config.RETENTION_SWEEP_EVERY_MS ?? 3_600_000,
   };
 
   const validated = plainToInstance(EnvironmentVariables, candidate, {
@@ -56,5 +58,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
     JWT_ACCESS_SECRET: validated.JWT_ACCESS_SECRET,
     GITHUB_CLIENT_ID: validated.GITHUB_CLIENT_ID,
     GITHUB_CLIENT_SECRET: validated.GITHUB_CLIENT_SECRET,
+    ASK_HISTORY_RETENTION_DAYS: validated.ASK_HISTORY_RETENTION_DAYS,
+    RETENTION_SWEEP_EVERY_MS: validated.RETENTION_SWEEP_EVERY_MS,
   };
 }

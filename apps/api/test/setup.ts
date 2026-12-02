@@ -15,6 +15,8 @@ process.env.REDIS_URL ??= 'redis://127.0.0.1:63799';
 process.env.EMBEDDING_ALLOW_REMOTE ??= 'false';
 process.env.JWT_ACCESS_SECRET ??= 'test-only-access-secret';
 process.env.SIGNIN_IP_LIMIT ??= '1000';
+// The retention scheduler is exercised directly in privacy.e2e-spec.ts.
+process.env.RETENTION_SWEEP_EVERY_MS = '0';
 delete process.env.OPENAI_API_KEY;
 delete process.env.GITHUB_CLIENT_ID;
 delete process.env.GITHUB_CLIENT_SECRET;

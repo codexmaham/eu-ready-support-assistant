@@ -17,7 +17,7 @@ export class HealthController {
     return {
       status: 'ok',
       service: 'eu-ready-support-assistant-api',
-      slice: 3,
+      slice: 4,
       statusLabel: 'in_progress',
     };
   }

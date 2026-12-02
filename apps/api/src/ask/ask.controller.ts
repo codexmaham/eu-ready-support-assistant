@@ -22,6 +22,6 @@ export class AskController {
   @Header('Cache-Control', 'no-store')
   async ask(@CurrentUser() user: AccessClaims, @Body() body: AskDto) {
     await this.rates.enforce(`ask:user:${user.sub}`, ASK_LIMIT, ASK_WINDOW_MS);
-    return this.askService.ask(body.question, user.workspaceId);
+    return this.askService.ask(body.question, { userId: user.sub, workspaceId: user.workspaceId });
   }
 }

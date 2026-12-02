@@ -8,6 +8,8 @@ const links = [
   { href: "/", label: "Overview" },
   { href: "/chat", label: "Ask" },
   { href: "/documents", label: "Documents" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/audit", label: "Audit log" },
 ];
 
 export function SiteNav() {

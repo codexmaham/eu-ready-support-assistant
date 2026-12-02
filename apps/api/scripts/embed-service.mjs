@@ -8,7 +8,11 @@ transformers.env.cacheDir = embeddingCacheDir();
 transformers.env.allowLocalModels = true;
 transformers.env.allowRemoteModels = process.env.EMBEDDING_ALLOW_REMOTE === 'true';
 
-const extractor = await transformers.pipeline('feature-extraction', model, { dtype: 'q8' });
+// One ONNX Runtime thread. With the default thread pool, repeated runs of the
+// same text on an 8-core Linux box sometimes returned a different vector
+// (cosine 0.18-0.99 instead of 1.0), which made retrieval flaky. One thread is
+// deterministic and fast enough for a demo corpus.
+const extractor = await transformers.pipeline('feature-extraction', model, { dtype: 'q8', session_options: { intraOpNumThreads: 1, interOpNumThreads: 1 } });
 process.stdout.write(`${JSON.stringify({ ready: true })}\n`);
 
 const lines = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
