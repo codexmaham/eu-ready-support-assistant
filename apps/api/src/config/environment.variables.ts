@@ -3,10 +3,12 @@ import {
   IsDefined,
   IsIn,
   IsInt,
+  IsNumber,
   IsString,
   Matches,
   Max,
   Min,
+  MinLength,
   Validate,
   ValidatorConstraint,
   ValidatorConstraintInterface,
@@ -65,4 +67,29 @@ export class EnvironmentVariables {
 
   @IsIn(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
   LOG_LEVEL!: string;
+
+  @IsString()
+  @Matches(/^rediss?:\/\/\S+$/, {
+    message: 'REDIS_URL must be a redis connection string',
+  })
+  REDIS_URL!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  ASK_TOP_K!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(1)
+  ASK_SIMILARITY_THRESHOLD!: number;
+
+  @IsString()
+  OPENAI_API_KEY!: string;
+
+  @IsString()
+  @MinLength(1)
+  OPENAI_CHAT_MODEL!: string;
 }

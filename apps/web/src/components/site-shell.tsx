@@ -37,7 +37,8 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="border-b bg-progress/10 px-4 py-2 text-sm sm:px-8">
             <span className="font-medium">In progress.</span> Portfolio practice, not a production
-            system. This slice does not answer questions and does not call a model.
+            system. Questions use retrieved demo documents only. There is no sign-in, no PII
+            redaction, and no erasure yet.
           </p>
           <main id="content" className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
             {children}

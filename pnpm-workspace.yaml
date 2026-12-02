@@ -10,3 +10,6 @@ onlyBuiltDependencies:
   - sharp
   - unrs-resolver
   - "@parcel/watcher"
+  - onnxruntime-node
+  - msgpackr-extract
+  - protobufjs

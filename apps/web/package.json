@@ -2,7 +2,7 @@
   "name": "@eu-ready/web",
   "version": "0.1.0",
   "private": true,
-  "description": "In-progress web shell for the EU-ready Support Assistant. Slice 1 does not answer questions.",
+  "description": "In-progress web app for the EU-ready Support Assistant. Ask and document status for a fictional EU SaaS. Not production.",
   "license": "MIT",
   "scripts": {
     "dev": "next dev --turbopack -H 0.0.0.0 -p 43123",

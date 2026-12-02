@@ -1,6 +1,6 @@
 # Data stores for local development.
-# The API and web app run on the host (see README). Redis is reserved for a
-# later rate-limit slice and nothing in slice 1 connects to it.
+# The API and web app run on the host (see README). The API uses Redis as the
+# BullMQ broker for document ingest. Rate limiting is still a later slice.
 
 name: eu-ready-support-assistant
 

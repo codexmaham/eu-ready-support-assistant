@@ -6,13 +6,13 @@
 export const sliceStatus = {
   name: 'eu-ready-support-assistant',
   status: 'in_progress' as const,
-  slice: 1,
+  slice: 2,
   description:
-    'Portfolio practice. Slice 1 exposes health, readiness, and the database schema. It does not answer questions.',
+    'Portfolio practice. Slice 2 ingests synthetic demo documents, embeds them locally, and answers only from retrieved chunks. There is no sign-in, no PII redaction, and no erasure.',
   capabilities: {
-    ask: false,
-    retrieval: false,
-    embeddings: false,
+    ask: true,
+    retrieval: true,
+    embeddings: true,
     auth: false,
     piiRedaction: false,
     erasure: false,
@@ -20,7 +20,15 @@ export const sliceStatus = {
     eval: false,
   },
   routes: {
-    live: ['GET /health', 'GET /ready', 'GET /v1/meta'],
-    planned: ['POST /v1/documents', 'POST /v1/ask', 'POST /v1/privacy/erasure'],
+    live: [
+      'GET /health',
+      'GET /ready',
+      'GET /v1/meta',
+      'GET /v1/documents',
+      'GET /v1/documents/:id',
+      'POST /v1/documents',
+      'POST /v1/ask',
+    ],
+    planned: ['POST /v1/privacy/erasure'],
   },
 };

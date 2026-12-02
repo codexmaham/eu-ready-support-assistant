@@ -3,12 +3,19 @@ import { validateSync } from 'class-validator';
 import { EnvironmentVariables } from './environment.variables';
 
 export function validateEnvironment(config: Record<string, unknown>) {
+  const openAiKey =
+    typeof config.OPENAI_API_KEY === 'string' ? config.OPENAI_API_KEY.trim() : '';
   const candidate = {
     NODE_ENV: config.NODE_ENV ?? 'development',
     PORT: config.PORT ?? 43110,
     LOG_LEVEL: config.LOG_LEVEL ?? 'info',
     DATABASE_URL: config.DATABASE_URL,
     WEB_ORIGINS: config.WEB_ORIGINS,
+    REDIS_URL: config.REDIS_URL ?? 'redis://127.0.0.1:63799',
+    ASK_TOP_K: config.ASK_TOP_K ?? 5,
+    ASK_SIMILARITY_THRESHOLD: config.ASK_SIMILARITY_THRESHOLD ?? 0.55,
+    OPENAI_API_KEY: openAiKey,
+    OPENAI_CHAT_MODEL: config.OPENAI_CHAT_MODEL ?? 'gpt-4o-mini',
   };
 
   const validated = plainToInstance(EnvironmentVariables, candidate, {
@@ -36,5 +43,10 @@ export function validateEnvironment(config: Record<string, unknown>) {
     LOG_LEVEL: validated.LOG_LEVEL,
     DATABASE_URL: validated.DATABASE_URL,
     WEB_ORIGINS: validated.WEB_ORIGINS,
+    REDIS_URL: validated.REDIS_URL,
+    ASK_TOP_K: validated.ASK_TOP_K,
+    ASK_SIMILARITY_THRESHOLD: validated.ASK_SIMILARITY_THRESHOLD,
+    OPENAI_API_KEY: validated.OPENAI_API_KEY,
+    OPENAI_CHAT_MODEL: validated.OPENAI_CHAT_MODEL,
   };
 }

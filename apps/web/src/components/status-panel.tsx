@@ -11,6 +11,22 @@ import {
 } from "@/components/ui/card";
 import type { UpstreamStatus } from "@/lib/api-status";
 
+function capabilityLine(meta: Record<string, unknown>, keys: string[]) {
+  const capabilities = meta.capabilities;
+  if (typeof capabilities !== "object" || capabilities === null) {
+    return "unknown";
+  }
+  const record = capabilities as Record<string, unknown>;
+  const values = keys.map((key) => record[key] === true);
+  if (values.every(Boolean)) {
+    return "On";
+  }
+  if (values.every((value) => !value)) {
+    return "Off";
+  }
+  return "Partial";
+}
+
 function databaseStatus(ready: Record<string, unknown>) {
   const details = ready.details;
   if (typeof details !== "object" || details === null) {
@@ -99,8 +115,12 @@ export function StatusPanel({
               <dd>{String(status.meta.slice ?? status.health.slice ?? "1")}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Ask / retrieval / model</dt>
-              <dd>Off</dd>
+              <dt className="text-muted-foreground">Ask / retrieval / embeddings</dt>
+              <dd>{capabilityLine(status.meta, ["ask", "retrieval", "embeddings"])}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Sign-in / redaction / erasure</dt>
+              <dd>{capabilityLine(status.meta, ["auth", "piiRedaction", "erasure"])}</dd>
             </div>
           </dl>
         ) : (

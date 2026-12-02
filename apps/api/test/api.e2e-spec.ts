@@ -39,7 +39,7 @@ describe('API slice 1', () => {
     expect(response.body).toEqual({
       status: 'ok',
       service: 'eu-ready-support-assistant-api',
-      slice: 1,
+      slice: 2,
       statusLabel: 'in_progress',
     });
   });
@@ -52,15 +52,15 @@ describe('API slice 1', () => {
     expect(response.headers['x-request-id']).toEqual(expect.any(String));
   });
 
-  it('GET /v1/meta lists only the live routes and keeps every capability off', async () => {
+  it('GET /v1/meta reports slice 2 ask, retrieval, and embeddings, and leaves the rest off', async () => {
     const response = await request(app.getHttpServer()).get('/v1/meta').expect(200);
 
     expect(response.body.status).toBe('in_progress');
-    expect(response.body.slice).toBe(1);
+    expect(response.body.slice).toBe(2);
     expect(response.body.capabilities).toEqual({
-      ask: false,
-      retrieval: false,
-      embeddings: false,
+      ask: true,
+      retrieval: true,
+      embeddings: true,
       auth: false,
       piiRedaction: false,
       erasure: false,
@@ -71,8 +71,12 @@ describe('API slice 1', () => {
       'GET /health',
       'GET /ready',
       'GET /v1/meta',
+      'GET /v1/documents',
+      'GET /v1/documents/:id',
+      'POST /v1/documents',
+      'POST /v1/ask',
     ]);
-    expect(response.body.routes.planned).toContain('POST /v1/ask');
+    expect(response.body.routes.planned).toEqual(['POST /v1/privacy/erasure']);
   });
 
   it('GET /v1/does-not-exist returns the error envelope and the request id', async () => {
@@ -127,6 +131,21 @@ describe('API slice 1', () => {
     expect(definitions.some((index) => index.includes('(deleted_at)'))).toBe(
       true,
     );
+    expect(
+      definitions.some(
+        (index) =>
+          index.includes('chunks_embedding_hnsw_idx') && index.toLowerCase().includes('hnsw'),
+      ),
+    ).toBe(true);
+
+    const vectorType = await prisma.$queryRaw<Array<{ formatted: string }>>`
+      SELECT format_type(a.atttypid, a.atttypmod) AS formatted
+      FROM pg_attribute a
+      JOIN pg_class c ON c.oid = a.attrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relname = 'chunks' AND a.attname = 'embedding'
+    `;
+    expect(vectorType[0]?.formatted).toBe('vector(384)');
 
     const stamp = randomUUID();
     const document = await prisma.document.create({

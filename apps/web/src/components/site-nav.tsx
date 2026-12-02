@@ -6,7 +6,8 @@ import { cn } from "cn";
 
 const links = [
   { href: "/", label: "Overview" },
-  { href: "/chat", label: "Chat shell" },
+  { href: "/chat", label: "Ask" },
+  { href: "/documents", label: "Documents" },
 ];
 
 export function SiteNav() {

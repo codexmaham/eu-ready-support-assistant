@@ -1,12 +1,32 @@
 "use client";
 
-import type { FormEvent } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-export function ChatComposer() {
+export function ChatComposer({
+  pending,
+  onAsk,
+}: {
+  pending: boolean;
+  onAsk: (question: string) => void;
+}) {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const question = String(data.get("question") ?? "").trim();
+    if (!question || pending) {
+      return;
+    }
+    onAsk(question);
+    event.currentTarget.reset();
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
   }
 
   return (
@@ -17,17 +37,20 @@ export function ChatComposer() {
       <Textarea
         id="question"
         name="question"
-        disabled
+        required
+        minLength={3}
         rows={3}
-        placeholder="Asking is not available in this slice"
+        disabled={pending}
+        onKeyDown={onKeyDown}
+        placeholder="Ask about the Harborleaf demo documents"
         className="min-h-24 resize-none"
       />
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p id="composer-note" className="text-sm text-muted-foreground">
-          Nothing is sent. There is no model behind this box.
+          Enter sends. Shift+Enter adds a line. Answers use retrieved demo chunks only.
         </p>
-        <Button type="submit" disabled>
-          Send
+        <Button type="submit" disabled={pending}>
+          {pending ? "Asking…" : "Send"}
         </Button>
       </div>
     </form>

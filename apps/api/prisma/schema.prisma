@@ -1,12 +1,11 @@
-// Slice 1 schema. No rows are seeded. Nothing here calls a model or writes an embedding.
+// PostgreSQL + pgvector. The vector extension is created in the init migration.
+// Prisma ORM 6 cannot read or write an Unsupported column; ingest and ask use
+// SQL for `chunks.embedding`.
 //
-// PostgreSQL + pgvector. The vector extension is created in the init migration
-// before `chunks.embedding` exists. Prisma ORM 6 cannot read or write an
-// Unsupported column; later retrieval code will use SQL for that column.
-//
-// An HNSW index is intentionally absent. Prisma cannot model it, so adding it
-// only in SQL would show up as migration drift. Add the index in the same
-// migration that starts storing vectors.
+// The HNSW index is created in the slice 2 migration. Prisma cannot express
+// `USING hnsw` or `vector_cosine_ops`, so the schema declares an index with
+// the same name (`chunks_embedding_hnsw_idx`). The migration SQL is the
+// access method. Keeping the name stops later `migrate` runs from dropping it.
 
 generator client {
   provider = "prisma-client-js"
@@ -31,6 +30,15 @@ enum UserStatus {
   @@map("user_status")
 }
 
+enum DocumentStatus {
+  QUEUED
+  PROCESSING
+  READY
+  FAILED
+
+  @@map("document_status")
+}
+
 /// Staff account. Slice 1 has no sign-in. The row is the place a later
 /// JWT/OAuth identity and an erasure timestamp can attach.
 model User {
@@ -50,38 +58,49 @@ model User {
 /// A synthetic demo source. Not a customer record.
 /// `deletedAt` is the tombstone a later erasure flow can set. Hard-deleting
 /// the row cascades to chunks, which is how embedding lineage stays tied to
-/// `document_id`.
+/// `document_id`. `checksum` is the SHA-256 of `body` and is the idempotency key
+/// together with `sourceUri`.
 model Document {
-  id        String    @id @default(uuid()) @db.Uuid
-  title     String
-  sourceUri String    @map("source_uri")
-  checksum  String
-  byteSize  Int       @map("byte_size")
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
-  chunks    Chunk[]
+  id           String         @id @default(uuid()) @db.Uuid
+  title        String
+  sourceUri    String         @map("source_uri")
+  checksum     String
+  byteSize     Int            @map("byte_size")
+  body         String         @default("")
+  status       DocumentStatus @default(QUEUED)
+  errorMessage String?        @map("error_message")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  chunks       Chunk[]
 
   @@unique([sourceUri, checksum])
   @@index([deletedAt])
+  @@index([status])
   @@map("documents")
 }
 
-/// One span of a document. `documentId` is the GDPR lineage key.
-/// `embedding` is `vector(1536)`, nullable, and unused in slice 1.
+/// One span of a document. `documentId` is the lineage key for a later erasure.
+/// `embedding` is `vector(384)`, the size of the default local model.
+/// `embeddingModel` and `embeddingDim` record which model wrote the vector.
+/// Retrieval only compares chunks from the active model.
 model Chunk {
-  id          String                     @id @default(uuid()) @db.Uuid
-  documentId  String                     @map("document_id") @db.Uuid
-  document    Document                   @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  chunkIndex  Int                        @map("chunk_index")
-  startOffset Int                        @map("start_offset")
-  endOffset   Int                        @map("end_offset")
-  content     String
-  tokenCount  Int?                       @map("token_count")
-  embedding   Unsupported("vector(1536)")?
-  createdAt   DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  id              String                      @id @default(uuid()) @db.Uuid
+  documentId      String                      @map("document_id") @db.Uuid
+  document        Document                    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex      Int                         @map("chunk_index")
+  headingPath     String                      @default("") @map("heading_path")
+  startOffset     Int                         @map("start_offset")
+  endOffset       Int                         @map("end_offset")
+  content         String
+  tokenCount      Int?                        @map("token_count")
+  embeddingModel  String?                     @map("embedding_model")
+  embeddingDim    Int?                        @map("embedding_dim")
+  embedding       Unsupported("vector(384)")?
+  createdAt       DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@unique([documentId, chunkIndex])
   @@index([documentId])
+  @@index([embedding], map: "chunks_embedding_hnsw_idx")
   @@map("chunks")
 }
